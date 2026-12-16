@@ -1,0 +1,74 @@
+name: Render Chores & Dopamine Hybrid 2.5D Reel (EN + ES)
+
+on:
+  workflow_dispatch:
+    inputs:
+      languages:
+        description: 'Languages to render (both, en, es)'
+        required: true
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - en
+          - es
+  push:
+    branches: [main, master]
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [en, es]
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.languages == 'both' || github.event.inputs.languages == matrix.lang }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Generate voiceover, word timestamps, and procedural SFX
+        run: |
+          python scripts/generate_voiceover.py --lang ${{ matrix.lang }}
+          python scripts/extract_captions.py --lang ${{ matrix.lang }} --model base
+          python scripts/generate_sfx.py --lang ${{ matrix.lang }}
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+
+      - name: Render 1080x1920 30fps MP4
+        run: node render.js --lang ${{ matrix.lang }}
+
+      - name: Upload MP4 Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chores-dopamine-hybrid-${{ matrix.lang }}
+          path: |
+            output_${{ matrix.lang }}.mp4
+            captions_${{ matrix.lang }}.json
+          if-no-files-found: warn

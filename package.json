@@ -1,0 +1,13 @@
+{
+  "name": "chores-dopamine-hybrid-reel",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "render:en": "node render.js --lang en",
+    "render:es": "node render.js --lang es"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}
